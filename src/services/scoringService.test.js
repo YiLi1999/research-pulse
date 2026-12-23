@@ -73,11 +73,25 @@ test("private scoring exports and visitor API rankings persist independently wit
   });
 
   await t.test("bad requests never erase saved settings", async () => {
-    for (const body of [{}, { keywordWeights: null }, { keywordWeights: [] }, { keywordWeights: { magic: -1 } }]) {
+    for (const body of [{}, { keywordWeights: null }, { keywordWeights: [] }, { keywordWeights: { magic: -1 } },
+      { keywordWeights: { "magic OR": 2 } }]) {
       assert.equal((await put(body)).status, 400);
     }
     assert.deepEqual((await get("/api/scoring").then(r => r.json())).keywordWeights, { magic: 1, entanglement: 4 });
     assert.deepEqual((await getScoringSettings()).keywordWeights, { magic: 4, entanglement: 1 });
+  });
+
+  await t.test("a long rule set can be saved and ranked without increasing unrelated request limits", async () => {
+    const rules = Object.fromEntries(Array.from({ length: 120 }, (_, i) => ['量子'.repeat(65) + i, 0]));
+    rules['magic OR entanglement'] = 2;
+    const response = await put({ keywordWeights: rules });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).papers[0].recommendation.score, 4);
+    assert.deepEqual((await get('/api/scoring').then(r => r.json())).keywordWeights, rules);
+    const other = await fetch(base + '/api/trends/analyze', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rules })
+    });
+    assert.equal(other.status, 413);
   });
 
   await t.test("serialized rapid edits leave disk, runtime, and rankings at the last setting", async () => {

@@ -29,7 +29,7 @@ export function createVisitorClient({ fetch: network = globalThis.fetch.bind(glo
   let datasetPromise, weights;
   function settings() {
     if (!weights) {
-      try { const saved = preferences?.getItem("rp-visitor-weights"); weights = saved ? normalizeKeywordWeights(JSON.parse(saved)) : { ...defaults }; }
+      try { const saved = preferences?.getItem("rp-visitor-weights"); weights = saved ? normalizeKeywordWeights(JSON.parse(saved), { stored: true }) : { ...defaults }; }
       catch { weights = { ...defaults }; }
     }
     return { keywordWeights: weights, defaults, rule: SCORING_RULE };

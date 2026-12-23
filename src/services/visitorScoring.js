@@ -10,7 +10,7 @@ export function createVisitorScoring({ directory = path.join(config.paths.cache,
   const settingsFor = keywordWeights => ({ keywordWeights, defaults: { ...defaultScoringKeywordWeights }, rule: SCORING_RULE });
   async function get(ownerId) {
     const saved = await readJson(filename(ownerId));
-    return saved ? settingsFor(normalizeKeywordWeights(saved.keywordWeights)) : defaults();
+    return saved ? settingsFor(normalizeKeywordWeights(saved.keywordWeights, { stored: true })) : defaults();
   }
   async function save(ownerId, keywordWeights, papers) {
     const normalized = normalizeKeywordWeights(keywordWeights);

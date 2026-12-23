@@ -22,7 +22,7 @@ function settingsFor(keywordWeights) {
 export async function initializeScoringConfig() {
   const saved = await loadScoringConfig();
   if (saved !== null) {
-    setScoringKeywordWeights(normalizeKeywordWeights(saved.keywordWeights));
+    setScoringKeywordWeights(normalizeKeywordWeights(saved.keywordWeights, { stored: true }));
     return;
   }
   await saveScoringConfig({ keywordWeights: { ...defaultScoringKeywordWeights } });
@@ -31,7 +31,7 @@ export async function initializeScoringConfig() {
 
 export async function getScoringSettings() {
   const saved = await loadScoringConfig();
-  return settingsFor(normalizeKeywordWeights(saved === null ? config.scoring.keywordWeights : saved.keywordWeights));
+  return settingsFor(normalizeKeywordWeights(saved === null ? config.scoring.keywordWeights : saved.keywordWeights, { stored: true }));
 }
 
 export async function updateScoringSettings(keywordWeights) {

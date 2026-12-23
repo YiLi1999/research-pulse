@@ -1,51 +1,69 @@
 import { apiFetch, usesBrowserRuntime } from './apiClient.js';
+import { MAX_RULE_LENGTH, normalizeRule } from './keywordLogic.js';
+
+const example = 'machine learning OR neural network';
 const translations = {
   zh: {
     title: "关键词 Rank 设置",
-    rules: "评分规则",
-    formula: "总分 = Σ weight ×（标题命中 × 2 + 摘要命中 × 1）",
-    help: "每个关键词在同一字段只计一次；忽略大小写，按完整词或短语匹配（连字符变体等同）。weight=0 暂停计分；不同关键词独立累加。没有隐藏加分。同分按时间从新到旧，全局 Rank 不随筛选重编号。",
-    persistence: "自动保存到当前浏览器对应的访客空间，不影响其他访客；清除站点 Cookie 后会成为新访客。",
-    empty: "尚未设置关键词。所有论文得分为 0，按时间排序；空列表也会保存。",
-    keyword: "关键词", addLabel: "新增关键词", add: "＋ 添加", remove: "删除", retry: "重试",
-    placeholder: "例如 fidelity estimation",
+    rules: "组合写法与评分规则",
+    formula: "总分 = Σ 规则权重 ×（标题命中 × 2 + 摘要命中 × 1）",
+    help: '每行是一条规则，可写单个词、短语或组合条件。点击输入框，再用下方按钮插入运算符。\n' +
+      'OR（或）满足任一项即可。AND（与）要求全部出现，允许分布在标题和摘要中。NOT（非）排除标题或摘要中出现指定词的情况，仅影响该规则。\n' +
+      '例如 (machine learning OR neural network) AND quantum NOT survey。优先级从高到低为 NOT、AND、OR，用括号可改变顺序。英文运算符请大写，中文“与 或 非”两侧留空格。\n' +
+      '按完整词或短语匹配，忽略大小写和连字符变体。每条规则最多得 3 倍权重，不同规则独立累加。权重为 0 时暂停计分。同分时新论文优先，筛选不改变全局排名。',
+    persistence: "自动保存到当前访客空间。清除站点 Cookie 后会成为新访客。",
+    empty: "尚未设置规则。所有论文得分为 0，按时间排序。",
+    keyword: "关键词或组合规则", weight: "权重", addLabel: "新增规则", add: "＋ 添加", remove: "删除", retry: "重试",
+    tools: "插入逻辑", OR: "或 OR", AND: "与 AND", NOT: "非 NOT", "()": "( ) 分组", example: "填入示例",
+    hint: "同一规则命中多个词，标题和摘要各自最多计一次。",
     loading: "正在加载已保存设置…", saved: "已保存 · 排名已更新", pending: "等待自动保存…",
     saving: "正在保存并重新排名…", error: "保存失败，修改尚未确认。请重试。",
     loadError: "读取设置失败。请重试，不会恢复默认值。",
-    invalid: "请填写不重复的关键词（1–100 字符）和有效 weight（0–100000）。",
-    duplicate: "这个关键词已经存在。", limit: "最多设置 200 个关键词。"
+    invalid: "请填写有效的关键词或组合规则。", invalidWeight: "权重应为 0 到 100000 之间的数字。",
+    syntax: "请补全运算符前后的关键词，并检查括号和引号是否成对。",
+    negative: "请在排除条件前加入要查找的词，例如 quantum NOT survey。",
+    limit: "请精简组合条件，每条规则最多 " + MAX_RULE_LENGTH + " 个字符。",
+    duplicate: "这条规则已经存在，请直接修改原规则的权重。", full: "最多设置 200 条规则。",
+    unsaved: "规则有误，尚未保存"
   },
   en: {
     title: "Keyword Rank settings",
-    rules: "Scoring rules",
-    formula: "Score = Σ weight × (title match × 2 + abstract match × 1)",
-    help: "Each keyword counts once per field. Case-insensitive whole-word / phrase matching; equivalent Unicode hyphens are normalized. Weight 0 disables a keyword. Different keywords add independently, with no hidden bonuses. Ties use newest first; global ranks do not change with filters.",
-    persistence: "Saved in this browser’s visitor space without affecting others. Clearing site cookies starts a new visitor space.",
-    empty: "No keywords. All scores are 0 and papers sort by date. The empty list is saved too.",
-    keyword: "Keyword", addLabel: "New keyword", add: "＋ Add", remove: "Delete", retry: "Retry",
-    placeholder: "e.g. fidelity estimation",
+    rules: "Combining terms and scoring",
+    formula: "Score = Σ rule weight × (title match × 2 + abstract match × 1)",
+    help: 'Each row accepts a word, a phrase or a combination of terms. Focus a rule and use the buttons below to insert operators.\n' +
+      'OR matches any term. AND requires all terms, even across title and abstract. NOT excludes a term from either field for this rule only.\n' +
+      'Try (machine learning OR neural network) AND quantum NOT survey. Use uppercase operators. NOT takes priority over AND, then OR. Parentheses change this order.\n' +
+      'Whole words and phrases match regardless of case or hyphen variant. Each rule contributes up to three times its weight. Separate rules add up. Set a weight to 0 to pause a rule. Newer papers break ties. Filters preserve global ranks.',
+    persistence: "Saved for this visitor. Clearing cookies starts a new visitor space.",
+    empty: "No rules. All scores are 0 and papers sort by date.",
+    keyword: "Keyword or rule", weight: "Weight", addLabel: "New rule", add: "＋ Add", remove: "Delete", retry: "Retry",
+    tools: "Insert", OR: "OR", AND: "AND", NOT: "NOT", "()": "( ) Group", example: "Use example",
+    hint: "Each rule counts at most once per field, even if several terms match.",
     loading: "Loading saved settings…", saved: "Saved · ranking updated", pending: "Waiting to save…",
     saving: "Saving and reranking…", error: "Save failed. Changes are not confirmed; please retry.",
     loadError: "Could not load settings. Retry; defaults will not be restored.",
-    invalid: "Use unique keywords (1–100 characters) and valid weights (0–100000).",
-    duplicate: "This keyword already exists.", limit: "You can set up to 200 keywords."
+    invalid: "Enter a valid keyword or rule.", invalidWeight: "Enter a weight from 0 to 100000.",
+    syntax: "Check for missing terms and unmatched parentheses or quotes.",
+    negative: "Include a positive term, for example quantum NOT survey.",
+    limit: "Simplify this rule and keep it within " + MAX_RULE_LENGTH + " characters.",
+    duplicate: "This rule already exists. Edit its weight instead.", full: "You can set up to 200 rules.",
+    unsaved: "Invalid rule · changes not saved"
   }
 };
 
 if (usesBrowserRuntime()) {
-  translations.zh.persistence = '自动保存在当前浏览器，不影响其他访客；清除站点数据会删除设置。';
+  translations.zh.persistence = '自动保存在当前浏览器。清除站点数据会删除设置。';
   translations.en.persistence = 'Saved in this browser without affecting others. Clearing site data removes your settings.';
 }
 
-const normalize = value => value.normalize("NFKC").toLowerCase().replace(/[‐‑‒–—−]/g, "-").replace(/\s+/g, " ").trim();
-
 async function requestSettings(method = "GET", keywordWeights) {
+  const body = method === "PUT" ? JSON.stringify({ keywordWeights }) : null;
   const response = await apiFetch("/api/scoring", {
     method, cache: "no-store",
     ...(method === "PUT" ? {
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ keywordWeights }),
-      keepalive: true
+      body,
+      keepalive: new TextEncoder().encode(body).byteLength < 65536
     } : {})
   });
   if (!response.ok) throw new Error("HTTP " + response.status);
@@ -55,6 +73,10 @@ async function requestSettings(method = "GET", keywordWeights) {
 export function mountKeywordRankEditor({ lang = "zh", onSaved }) {
   const $ = selector => document.querySelector(selector);
   const rows = $("#keywordRows");
+  const draft = $("#keywordInput"), draftWeight = $("#keywordWeight"), feedback = $("#keywordFeedback");
+  const operators = [...$("#keywordLogicTools").querySelectorAll("[data-operator]")];
+  let active = draft;
+  draft.maxLength = MAX_RULE_LENGTH;
   let language = lang, status = "loading", loaded = false, version = 0, savedVersion = 0;
   let timer, saving = false, nextId = 0;
   const t = key => translations[language][key];
@@ -62,7 +84,7 @@ export function mountKeywordRankEditor({ lang = "zh", onSaved }) {
 
   function showStatus(next) {
     status = next;
-    $("#rankSaveStatus").textContent = t(next);
+    $("#rankSaveStatus").textContent = t(next === "invalid" ? "unsaved" : next);
     $("#rankSaveStatus").dataset.state = next;
     $("#rankRetry").hidden = next !== "error" && next !== "loadError";
   }
@@ -71,45 +93,77 @@ export function mountKeywordRankEditor({ lang = "zh", onSaved }) {
     language = next;
     const texts = {
       rankSettingsTitle: "title", rankFormula: "formula", rankHelp: "help", rankPersistence: "persistence",
-      rankEmpty: "empty", newKeywordLabel: "addLabel", keywordAdd: "add", rankRetry: "retry", rankRulesLabel: "rules"
+      rankEmpty: "empty", newKeywordLabel: "addLabel", keywordAdd: "add", rankRetry: "retry", rankRulesLabel: "rules",
+      newWeightLabel: "weight", logicLabel: "tools", keywordExample: "example", logicHint: "hint"
     };
     for (const [id, key] of Object.entries(texts)) $("#" + id).textContent = t(key);
-    $("#keywordInput").placeholder = t("placeholder");
+    for (const button of operators) button.textContent = t(button.dataset.operator);
+    draft.placeholder = example;
     rows.setAttribute("aria-label", t("title"));
     for (const row of controls()) {
       row.querySelector(".keyword-label").textContent = t("keyword");
+      row.querySelector(".weight-label span").textContent = t("weight");
       row.querySelector("button").textContent = "×";
       row.querySelector("button").title = t("remove");
       row.querySelector("button").setAttribute("aria-label", t("remove") + " " + row.querySelector(".keyword-name").value);
     }
+    if (loaded) readWeights();
     showStatus(status);
   }
 
-  function readWeights() {
+  function markError(input, code) {
+    input.setCustomValidity(code ? t(code) : "");
+    if (code) {
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-errormessage", "keywordFeedback");
+    } else {
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-errormessage");
+    }
+  }
+
+  function validate(input, weight, used) {
+    let key, code;
+    try {
+      key = normalizeRule(input.value);
+      if (used.has(key)) code = "duplicate";
+    } catch (error) {
+      code = t(error.code) ? error.code : "invalid";
+    }
+    markError(input, code);
+    markError(weight, !weight.value.trim() || weight.validity.rangeOverflow || weight.validity.rangeUnderflow
+      || !Number.isFinite(weight.valueAsNumber) ? "invalidWeight" : "");
+    return key;
+  }
+
+  function readWeights(submit = false) {
     const result = new Map();
     for (const row of controls()) {
       const input = row.querySelector(".keyword-name"), weightInput = row.querySelector(".keyword-weight");
-      const key = normalize(input.value), raw = weightInput.value, weight = Number(raw);
-      input.setCustomValidity("");
-      weightInput.setCustomValidity("");
-      if (!key || key.length > 100 || /[\u0000-\u001f]/.test(key) || result.has(key)) {
-        input.setCustomValidity(t("invalid"));
-        throw new Error("invalid");
-      }
-      if (!raw.trim() || !Number.isFinite(weight) || weight < 0 || weight > 100000 || !weightInput.validity.valid) {
-        weightInput.setCustomValidity(t("invalid"));
-        throw new Error("invalid");
-      }
-      result.set(key, weight);
+      const key = validate(input, weightInput, result);
+      if (key) result.set(key, weightInput.valueAsNumber);
     }
-    return Object.fromEntries(result);
+    // An unfinished new rule must not block saving edits to existing rules.
+    if (draft.value || submit) {
+      validate(draft, draftWeight, result);
+      if (result.size >= 200) markError(draft, "full");
+    } else {
+      markError(draft, "");
+      markError(draftWeight, "");
+    }
+    const invalidRow = rows.querySelector('[aria-invalid="true"]');
+    const invalid = invalidRow || $("#keywordForm [aria-invalid=true]");
+    feedback.textContent = invalid?.validationMessage || "";
+    feedback.hidden = !invalid;
+    if (submit && invalid) invalid.focus();
+    return invalidRow || (submit && invalid) ? null : Object.fromEntries(result);
   }
 
   async function flush() {
     clearTimeout(timer);
     if (!loaded || saving || version === savedVersion) return;
-    let weights;
-    try { weights = readWeights(); } catch { showStatus("invalid"); return; }
+    const weights = readWeights();
+    if (!weights) { showStatus("invalid"); return; }
     const sentVersion = version;
     saving = true;
     showStatus("saving");
@@ -133,7 +187,7 @@ export function mountKeywordRankEditor({ lang = "zh", onSaved }) {
     version++;
     clearTimeout(timer);
     $("#rankEmpty").hidden = controls().length !== 0;
-    try { readWeights(); } catch { showStatus("invalid"); return; }
+    if (!readWeights()) { showStatus("invalid"); return; }
     showStatus("pending");
     timer = setTimeout(flush, immediate ? 0 : 450);
   }
@@ -143,22 +197,27 @@ export function mountKeywordRankEditor({ lang = "zh", onSaved }) {
     const row = document.createElement("div");
     row.className = "keyword-row";
     // Only static markup goes into innerHTML. User keywords are assigned as values.
-    row.innerHTML = '<label><span class="keyword-label"></span><input class="keyword-name" maxlength="100" required></label><label class="weight-label"><span>Weight</span><input class="keyword-weight" type="number" min="0" max="100000" step="any" required></label><button type="button" class="keyword-delete">×</button>';
+    row.innerHTML = '<label><span class="keyword-label"></span><textarea class="keyword-name" rows="1" autocomplete="off" spellcheck="false" required></textarea></label><label class="weight-label"><span></span><input class="keyword-weight" type="number" min="0" max="100000" step="any" required></label><button type="button" class="keyword-delete">×</button>';
     const nameInput = row.querySelector(".keyword-name");
     nameInput.value = keyword;
+    nameInput.maxLength = MAX_RULE_LENGTH;
     nameInput.id = "rank-keyword-" + id;
     row.querySelector(".keyword-label").textContent = t("keyword");
+    row.querySelector(".weight-label span").textContent = t("weight");
     const weightInput = row.querySelector(".keyword-weight");
     weightInput.value = weight;
     weightInput.id = "rank-weight-" + id;
     const remove = row.querySelector("button");
     remove.title = t("remove");
-    remove.setAttribute("aria-label", t("remove") + " " + keyword);
-    remove.onclick = () => { row.remove(); changed(true); };
-    row.oninput = () => {
+    function updateRow() {
+      row.classList.toggle("wide-rule", nameInput.value.length > 24);
+      nameInput.title = nameInput.value;
       remove.setAttribute("aria-label", t("remove") + " " + nameInput.value);
-      changed();
-    };
+    }
+    updateRow();
+    row.addEventListener("focusin", () => { active = nameInput; });
+    remove.onclick = () => { row.remove(); active = draft; changed(true); };
+    row.oninput = () => { updateRow(); changed(); };
     rows.append(row);
   }
 
@@ -172,7 +231,7 @@ export function mountKeywordRankEditor({ lang = "zh", onSaved }) {
       rows.replaceChildren();
       for (const [keyword, weight] of Object.entries(settings.keywordWeights)) appendRow(keyword, weight);
       loaded = true;
-      $("#keywordInput").disabled = $("#keywordWeight").disabled = $("#keywordAdd").disabled = false;
+      for (const el of [draft, draftWeight, $("#keywordAdd"), $("#keywordExample"), ...operators]) el.disabled = false;
       $("#rankEmpty").hidden = controls().length !== 0;
       showStatus("saved");
     } catch { showStatus("loadError"); }
@@ -181,24 +240,38 @@ export function mountKeywordRankEditor({ lang = "zh", onSaved }) {
   $("#keywordForm").onsubmit = event => {
     event.preventDefault();
     if (!loaded) return;
-    const input = $("#keywordInput"), weightInput = $("#keywordWeight");
-    input.setCustomValidity("");
-    let current;
-    try { current = readWeights(); } catch { showStatus("invalid"); return; }
-    const keyword = normalize(input.value);
-    if (Object.hasOwn(current, keyword)) {
-      input.setCustomValidity(t("duplicate")); input.reportValidity(); return;
-    }
-    if (controls().length >= 200) {
-      input.setCustomValidity(t("limit")); input.reportValidity(); return;
-    }
-    if (!keyword || keyword.length > 100 || !weightInput.value.trim() || !$("#keywordForm").reportValidity()) return;
-    appendRow(keyword, Number(weightInput.value));
-    input.value = "";
+    if (!readWeights(true)) return;
+    appendRow(normalizeRule(draft.value), draftWeight.valueAsNumber);
+    draft.value = "";
     changed(true);
-    input.focus();
+    draft.focus();
   };
-  $("#keywordInput").oninput = () => $("#keywordInput").setCustomValidity("");
+  $("#keywordForm").addEventListener("focusin", () => { active = draft; });
+  $("#keywordForm").oninput = () => readWeights();
+  $("#keywordExample").onclick = () => {
+    draft.value = example;
+    draft.focus();
+    draft.setSelectionRange(example.length, example.length);
+    readWeights();
+  };
+  for (const button of operators) button.onclick = () => {
+    const input = active, operator = button.dataset.operator;
+    const { value, selectionStart: start, selectionEnd: end } = input;
+    const group = operator === "()";
+    const prefix = group || !end || /[\s(]/.test(value[end - 1]) ? "" : " ";
+    const suffix = group || /[\s)]/.test(value[end] || "") ? "" : " ";
+    const insert = group ? "(" + value.slice(start, end) + ")" : prefix + operator + suffix;
+    const from = group ? start : end;
+    input.focus();
+    if (value.length + insert.length - (end - from) > MAX_RULE_LENGTH) {
+      feedback.textContent = t("limit");
+      feedback.hidden = false;
+      return;
+    }
+    input.setRangeText(insert, from, end, "end");
+    if (group && start === end) input.setSelectionRange(start + 1, start + 1);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
   $("#rankRetry").onclick = () => loaded ? flush() : load();
   // Don't claim a pending debounce/request was saved if the user leaves immediately.
   window.addEventListener("beforeunload", event => {

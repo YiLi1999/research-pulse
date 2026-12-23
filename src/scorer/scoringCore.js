@@ -1,30 +1,34 @@
+import { compileRule, MAX_RULE_LENGTH, normalizeKeyword, normalizeRule } from '../web/public/keywordLogic.js';
+export { normalizeKeyword };
+
 export const SCORING_RULE = Object.freeze({
-  id: "keyword-weights-v1",
+  id: "keyword-weights-v2",
   title: 2,
   abstract: 1,
   maxKeywords: 200,
-  maxKeywordLength: 100,
+  maxKeywordLength: MAX_RULE_LENGTH,
   maxWeight: 100000
 });
 
-export function normalizeKeyword(keyword) {
-  return keyword.normalize("NFKC").toLowerCase().replace(/[‐‑‒–—−]/g, "-").replace(/\s+/g, " ").trim();
-}
-
-export function normalizeKeywordWeights(value) {
+export function normalizeKeywordWeights(value, { stored = false } = {}) {
   const invalid = (message) => { throw Object.assign(new Error(message), { statusCode: 400 }); };
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     invalid("keywordWeights 必须是关键词与数字权重组成的对象；空对象 {} 表示删除全部关键词。");
   }
   const entries = Object.entries(value);
-  if (entries.length > SCORING_RULE.maxKeywords) invalid("最多设置 200 个关键词。");
+  if (entries.length > SCORING_RULE.maxKeywords) invalid("最多设置 200 个关键词块。");
   const seen = new Set();
   return Object.fromEntries(entries.map(([key, weight]) => {
-    const keyword = normalizeKeyword(key);
-    if (!keyword || keyword.length > SCORING_RULE.maxKeywordLength || /[\u0000-\u001f]/.test(keyword)) {
-      invalid("关键词不能为空，且不能超过 100 个字符。");
+    let keyword;
+    try {
+      keyword = normalizeRule(key);
+    } catch (error) {
+      // v1 accepted punctuation such as a lone parenthesis as a literal.
+      // Keep its settings readable without accepting invalid edits from v2.
+      if (!stored || key.length > 100 || !key.trim() || key !== normalizeKeyword(key)) throw error;
+      keyword = normalizeRule(JSON.stringify(key));
     }
-    if (seen.has(keyword)) invalid("关键词重复：" + keyword);
+    if (seen.has(keyword)) invalid("关键词块重复：" + keyword);
     if (typeof weight !== "number" || !Number.isFinite(weight) || weight < 0 || weight > SCORING_RULE.maxWeight) {
       invalid("「" + keyword + "」的 weight 必须是 0–100000 之间的数字。");
     }
@@ -33,22 +37,17 @@ export function normalizeKeywordWeights(value) {
   }));
 }
 
-function matcher(keyword) {
-  const escaped = keyword.replace(/[.*+?^\u0024{}()|[\]\\]/g, "\\$&");
-  // Unicode word boundaries also support non-English keywords and literal symbols.
-  return new RegExp("(?<![\\p{L}\\p{N}_])" + escaped + "(?![\\p{L}\\p{N}_])", "u");
-}
-
 const round = (value) => Math.round(value * 1e6) / 1e6;
 
 function scoreWithRules(paper, rules) {
   const title = normalizeKeyword(paper.title || "");
   const abstract = normalizeKeyword(paper.abstract || "");
   const matches = [];
-  for (const { keyword, weight, pattern } of rules) {
+  for (const { keyword, weight, evaluate } of rules) {
     if (weight === 0) continue;
-    const hits = { title: Number(pattern.test(title)), abstract: Number(pattern.test(abstract)) };
-    if (!hits.title && !hits.abstract) continue;
+    const evidence = evaluate(title, abstract);
+    if (!evidence) continue;
+    const hits = { title: (evidence >> 1) & 1, abstract: evidence & 1 };
     matches.push({
       keyword, weight, hits,
       contribution: round(weight * (hits.title * SCORING_RULE.title + hits.abstract * SCORING_RULE.abstract))
@@ -76,7 +75,7 @@ function scoreWithRules(paper, rules) {
 
 function compileRules(keywordWeights) {
   return Object.entries(normalizeKeywordWeights(keywordWeights)).map(([keyword, weight]) => ({
-    keyword, weight, pattern: matcher(keyword)
+    keyword, weight, evaluate: compileRule(keyword)
   }));
 }
 

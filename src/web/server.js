@@ -30,6 +30,8 @@ export function createServer({ concerns = concernService, scoring = visitorScori
     app.all('/api/v1/' + resource, createAgentHandler(resource, publicData));
   }
   app.use(visitorContext(publicOrigin));
+  // Up to 200 rules of 300 characters, including multibyte terms.
+  app.put("/api/scoring", express.json({ limit: "256kb" }));
   app.use(express.json({ limit: "32kb" }));
   app.use("/api", (_request, response, next) => {
     response.set("Cache-Control", "no-store");
