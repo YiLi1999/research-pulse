@@ -1,6 +1,9 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07110f"><title>大家最近在干啥呢</title><link rel="stylesheet" href="/styles.css"><style>.lang{display:flex;border:1px solid var(--line);padding:2px}.lang-btn{border:0;background:transparent;color:var(--muted);font:10px 'DM Mono';padding:7px 9px;cursor:pointer}.lang-btn.active{background:var(--cyan);color:#06100e}.refresh b{font:inherit}.journal-summary{display:flex;gap:8px;flex-wrap:wrap;margin:-8px 0 22px}.journal-pill{border:1px solid var(--line);background:#0a1714;padding:9px 12px;color:var(--muted);font:11px 'DM Mono'}.journal-pill b{color:var(--cyan);margin-left:7px}</style></head>
-<body><div class="noise"></div><header><a class="brand" href="/"><span class="logo">啥</span><span><b>大家最近在干啥呢</b><small data-i18n="brandSub">最新科研动态 · LIVE</small></span></a><nav><button class="nav active" data-view="papers" data-i18n="navPapers">最新论文</button><button class="nav" data-view="overview" data-i18n="navAnalysis">趋势分析</button></nav><div class="actions"><div class="lang"><button class="lang-btn active" data-lang="zh">中</button><button class="lang-btn" data-lang="en">EN</button></div><span id="updated" class="updated">等待同步</span><button id="refresh" class="refresh"><span>↻</span> <b data-i18n="refresh">刷新数据</b></button></div></header>
-<main><section id="papers" class="view active"><section class="hero"><div><p class="kicker"><i></i> JOURNAL CRAWLER / LAST 7 DAYS</p><h1 data-i18n-html="heroTitle">各大期刊 · 最近<span>7天论文</span></h1><p id="brief" class="brief">汇集 arXiv、APS 与 Nature 最新论文。点击刷新即可重新抓取、去重并更新数据。</p></div><div class="orb-wrap"><div class="orb"><div class="ring r1"></div><div class="ring r2"></div><div class="core"></div><span>7 DAYS<br><b id="paperCount">—</b> PAPERS</span></div></div></section>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07110f"><title>大家最近在干啥呢</title><link rel="stylesheet" href="/styles.css"><style>.lang{display:flex;border:1px solid var(--line);padding:2px}.lang-btn{border:0;background:transparent;color:var(--muted);font:10px 'DM Mono';padding:7px 9px;cursor:pointer}.lang-btn.active{background:var(--cyan);color:#06100e}.refresh b{font:inherit}.journal-summary{display:flex;gap:8px;flex-wrap:wrap;margin:-8px 0 22px}.journal-pill{border:1px solid var(--line);background:#0a1714;padding:9px 12px;color:var(--muted);font:11px 'DM Mono'}.journal-pill b{color:var(--cyan);margin-left:7px}</style><link rel="stylesheet" href="/agentAccess.css"></head>
+<body><div class="noise"></div><header><a class="brand" href="/"><span class="logo">啥</span><span><b>大家最近在干啥呢</b><small data-i18n="brandSub">最新科研动态 · LIVE</small></span></a><nav><button class="nav active" data-view="papers" data-i18n="navPapers">最新论文</button><button class="nav" data-view="overview" data-i18n="navAnalysis">趋势分析</button><button type="button" id="agentOpen" aria-haspopup="dialog" aria-controls="agentDialog">
+  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 5-5 5 5 5m8-10 5 5-5 5M12 3 8 17"/></svg>
+  <span data-agent-text="title">Agent接入</span>
+</button></nav><div class="actions"><div class="lang"><button class="lang-btn active" data-lang="zh">中</button><button class="lang-btn" data-lang="en">EN</button></div><span id="updated" class="updated">等待同步</span><button id="refresh" class="refresh"><span>↻</span> <b data-i18n="refresh">刷新数据</b></button></div></header>
+<main><section id="papers" class="view active"><section class="hero"><div><p class="kicker"><i></i> JOURNAL CRAWLER / <span id="heroPeriod">LAST 7 DAYS</span></p><h1>各大期刊 · 最近<span>7天论文</span></h1><p id="brief" class="brief">汇集 arXiv、APS 与 Nature 最新论文。点击刷新即可重新抓取、去重并更新数据。</p></div><div class="orb-wrap"><div class="orb"><div class="ring r1"></div><div class="ring r2"></div><div class="core"></div><span><span id="orbPeriod">7 DAYS</span><br><b id="paperCount">—</b> PAPERS</span></div></div></section>
 <section class="rank-settings" aria-labelledby="rankSettingsTitle">
   <div class="rank-settings-head"><h2 id="rankSettingsTitle">关键词 Rank 设置</h2><div class="save-state"><span id="rankSaveStatus" role="status" aria-live="polite">正在加载已保存设置…</span><button id="rankRetry" type="button" hidden>重试</button></div></div>
   <p id="rankFormula" class="rank-formula">总分 = Σ weight ×（标题命中 × 2 + 摘要命中 × 1）</p>
@@ -9,8 +12,8 @@
   <p id="rankEmpty" class="rank-help" hidden>尚未设置关键词。所有论文得分为 0，按时间排序；空列表也会保存。</p>
   <form id="keywordForm" class="keyword-add"><label><span id="newKeywordLabel">新增关键词</span><input id="keywordInput" maxlength="100" placeholder="例如 fidelity estimation" required disabled></label><label class="new-weight"><span>Weight</span><input id="keywordWeight" type="number" min="0" max="100000" step="any" value="1" required disabled></label><button id="keywordAdd" type="submit" disabled>＋ 添加</button><span id="rankPersistence" class="rank-help">自动保存到当前浏览器对应的访客空间，不影响其他访客；清除站点 Cookie 后会成为新访客。</span></form>
 </section>
-<section class="toolbar"><div class="toolbar-side"><div><label data-i18n="journalLabel">选择期刊</label><select id="journal"><option value="">全部期刊</option></select></div><div><label data-i18n="window">时间窗口</label><select id="days"><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option><option value="9999">全部</option></select></div><button id="clear" data-i18n="clear">清空筛选（保留权重）</button></div></section>
-<div class="section-head"><div><p>CRAWLED JOURNAL DATA / 7 DAYS</p><h2 data-i18n="paperHeading">最近 7 天期刊论文</h2><small data-i18n="paperSub">包含 accepted 与 published；点击标题查看原文</small></div><div class="list-controls"><select id="sort"><option value="rank">关键词 Rank：高到低</option><option value="date-desc">时间：最新优先</option><option value="date-asc">时间：最早优先</option></select><input id="search" type="search" placeholder="搜索标题、作者或摘要" data-i18n-placeholder="search"></div></div><div id="journalSummary" class="journal-summary"></div><div id="paperList" class="paper-list"></div></section>
+<section class="toolbar"><div class="toolbar-side"><div><label data-i18n="journalLabel">选择期刊</label><select id="journal"><option value="">全部期刊</option></select></div><div><label data-i18n="window" for="days">时间窗口</label><select id="days"><option value="7">近 7 天</option></select></div><button id="clear" data-i18n="clear">清空筛选（保留权重）</button></div></section>
+<div class="section-head"><div><p>CRAWLED JOURNAL DATA / <span id="listPeriod">7 DAYS</span></p><h2>最近 7 天期刊论文</h2><small data-i18n="paperSub">包含 accepted 与 published；点击标题查看原文</small></div><div class="list-controls"><select id="sort"><option value="rank">关键词 Rank：高到低</option><option value="date-desc">时间：最新优先</option><option value="date-asc">时间：最早优先</option></select><input id="search" type="search" placeholder="搜索标题、作者或摘要" data-i18n-placeholder="search"></div></div><div id="journalSummary" class="journal-summary"></div><div id="paperList" class="paper-list"></div></section>
 <section id="overview" class="view"><article class="panel questions">
   <div class="panel-head"><div><p>RESEARCH TRENDS / LAST 7 DAYS</p><h2 id="concernTitle">近7天研究趋势</h2></div><span class="concern-window">7 DAYS</span></div>
   <p id="concernIntro" class="concern-intro">分析所选范围全部论文，归纳最多5个主要研究方向，比较共同动向、主要路径与瓶颈，并查看依据论文。</p>
@@ -45,4 +48,51 @@
   <p id="concernStatus" class="concern-status" role="status" aria-live="polite">正在读取分析范围…</p>
   <div id="questions" aria-busy="false"></div>
 </article></section>
-</main><footer>大家最近在干啥呢 <span>·</span> ARXIV <span>·</span> APS <span>·</span> NATURE <b>数据仅用于科研趋势观察</b></footer><script type="module" src="/app.js"></script></body></html>
+</main>
+<dialog id="agentDialog" aria-labelledby="agentTitle" aria-describedby="agentIntro">
+  <div class="agent-heading">
+    <div>
+      <p class="kicker"><i></i> OPEN API / V1</p>
+      <h2 id="agentTitle" data-agent-text="title">Agent接入</h2>
+    </div>
+    <button id="agentClose" type="button" aria-label="关闭">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 4 16 16M4 16 16 4"/></svg>
+    </button>
+  </div>
+  <div class="agent-body">
+    <p id="agentIntro" data-agent-text="intro"></p>
+    <div class="agent-filters">
+      <label><span data-agent-text="field"></span><select id="agentField" disabled></select></label>
+      <label><span data-agent-text="subfield"></span><select id="agentSubfield" disabled></select></label>
+      <label><span data-agent-text="days"></span><select id="agentDays"></select></label>
+    </div>
+    <div id="agentFieldState" role="status" hidden>
+      <span></span> <button type="button" id="agentRetry" data-agent-text="retry" hidden></button>
+    </div>
+    <div class="agent-schedule">
+      <fieldset>
+        <legend data-agent-text="frequency"></legend>
+        <div class="agent-modes">
+          <label><input id="agentOnce" name="agentMode" type="radio" value="once" checked><span data-agent-text="once"></span></label>
+          <label><input id="agentDaily" name="agentMode" type="radio" value="daily"><span data-agent-text="daily"></span></label>
+        </div>
+      </fieldset>
+      <label id="agentTimeWrap" hidden><span data-agent-text="time"></span><input id="agentTime" type="time" value="17:00" required></label>
+    </div>
+    <p id="agentHint"></p>
+    <div class="agent-preview">
+      <label for="agentPrompt" data-agent-text="preview"></label>
+      <a id="agentQuery" target="_blank" rel="noopener noreferrer"><span data-agent-text="query"></span> <span aria-hidden="true">↗</span></a>
+    </div>
+    <textarea id="agentPrompt" rows="7" spellcheck="false" readonly></textarea>
+  </div>
+  <div class="agent-actions">
+    <a href="/llms.txt" target="_blank" rel="noopener noreferrer"><span data-agent-text="docs"></span> <span aria-hidden="true">↗</span></a>
+    <span id="agentStatus" role="status" aria-live="polite"></span>
+    <button id="agentCopy" type="button">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M5 13H2V2h11v3M7 7h11v11H7z"/></svg>
+      <span data-agent-text="copy"></span>
+    </button>
+  </div>
+</dialog>
+<footer>大家最近在干啥呢 <span>·</span> ARXIV <span>·</span> APS <span>·</span> NATURE <b>数据仅用于科研趋势观察</b></footer><script type="module" src="/app.js"></script></body></html>

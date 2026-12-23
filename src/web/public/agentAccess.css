@@ -1,0 +1,166 @@
+#agentOpen, #agentDialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #345d50;
+  background: transparent;
+  color: var(--cyan);
+  font: 500 13px 'Noto Sans SC', sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#agentOpen { padding: 9px 14px; margin-left: 8px; }
+header nav .nav, header .refresh { white-space: nowrap; }
+#agentOpen:hover, #agentDialog button:hover { background: #16382e; border-color: var(--cyan); }
+#agentDialog [hidden] { display: none; }
+html:has(#agentDialog[open]) { overflow: hidden; }
+#agentDialog {
+  --agent-edge: 26px;
+  color-scheme: dark;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid #31574b;
+  padding: 0;
+  width: min(660px, 94vw);
+  max-width: none;
+  max-height: 94vh;
+  max-height: 94dvh;
+  font-size: 13px;
+  line-height: 1.6;
+  box-shadow: 0 24px 88px #0009;
+}
+#agentDialog[open] { display: flex; flex-direction: column; }
+#agentDialog::backdrop { background: #010907ce; backdrop-filter: blur(5px); }
+.agent-heading, .agent-preview, .agent-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.agent-heading {
+  padding: 20px var(--agent-edge) 0;
+  position: relative;
+}
+.agent-heading::before {
+  content: '';
+  position: absolute;
+  top: 24px;
+  left: 0;
+  width: 2px;
+  height: 38px;
+  background: var(--cyan);
+}
+.agent-heading p { margin: 0 0 4px; font-size: 10px; }
+.agent-heading h2 { margin: 0; font-size: 22px; line-height: 1.35; }
+#agentDialog #agentClose { width: 36px; height: 36px; color: #c0dad2; }
+.agent-body { padding: 0 var(--agent-edge) 20px; overflow: auto; overscroll-behavior: contain; }
+#agentIntro { margin: 8px 0 20px; color: #b7d0c7; }
+.agent-filters, .agent-schedule { display: grid; gap: 12px; }
+.agent-filters { grid-template-columns: 1fr 1fr .63fr; }
+.agent-schedule { margin-top: 14px; grid-template-columns: 1fr 1fr; }
+.agent-schedule fieldset, .agent-filters label, #agentTimeWrap { min-width: 0; margin: 0; padding: 0; border: 0; }
+.agent-schedule legend, #agentTimeWrap span, .agent-filters label span {
+  display: block;
+  padding: 0;
+  font-size: 12px;
+  color: #acc7bf;
+  margin-bottom: 6px;
+}
+#agentDialog select, #agentTime, #agentPrompt {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  color: var(--text);
+  background: #071310;
+  padding: 8px 10px;
+  border: 1px solid #31574b;
+  font: inherit;
+}
+#agentDialog select { text-overflow: ellipsis; cursor: pointer; }
+#agentDialog :disabled { opacity: .55; cursor: not-allowed; }
+#agentDialog :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+#agentFieldState { margin-top: 10px; color: #f1c295; }
+#agentDialog #agentRetry { margin-left: 8px; padding: 4px 10px; }
+.agent-modes { display: flex; }
+.agent-modes label { position: relative; flex: 1; cursor: pointer; }
+.agent-modes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.agent-modes span {
+  display: grid;
+  place-items: center;
+  height: 42px;
+  color: #c0dad2;
+  border: 1px solid #31574b;
+  background: #071310;
+}
+.agent-modes label + label { margin-left: -1px; }
+.agent-modes input:checked + span { color: var(--cyan); border-color: var(--cyan); background: #11332a; }
+.agent-modes label:has(input:checked) { z-index: 1; }
+.agent-modes input:focus-visible + span { outline: 2px solid var(--cyan); outline-offset: 2px; }
+#agentHint, #agentStatus, #agentDialog a { font-size: 12px; }
+#agentHint { margin: 9px 0 17px; color: #9ab9ae; }
+.agent-preview { margin-bottom: 8px; }
+#agentDialog a { text-decoration: none; color: var(--cyan); white-space: nowrap; }
+#agentDialog a:hover { text-decoration: underline; text-underline-offset: 3px; }
+#agentPrompt {
+  display: block;
+  resize: vertical;
+  height: clamp(136px, 24vh, 215px);
+  padding: 12px 14px;
+  color: #c8dcd6;
+  font: 12px/1.75 'DM Mono', 'Noto Sans SC', sans-serif;
+  overflow-wrap: anywhere;
+  scrollbar-color: #325e50 #081310;
+}
+.agent-actions { padding: 16px var(--agent-edge); border-top: 1px solid #27483e; background: #0d201a; }
+#agentStatus { text-align: right; color: var(--lime); margin-left: auto; }
+#agentDialog #agentCopy {
+  border-color: var(--cyan);
+  background: var(--cyan);
+  color: #06100e;
+  font-weight: 700;
+  min-height: 42px;
+  padding: 10px 20px;
+}
+#agentDialog #agentCopy:enabled:hover { background: #8affeb; }
+@media (max-width: 1360px) {
+  header { gap: 2vw; }
+  header .actions { gap: 10px; }
+  header .brand small { letter-spacing: 1px; }
+}
+@media (max-width: 1150px) {
+  header .updated { max-width: 90px; }
+  header .brand small { max-width: 152px; }
+  header nav .nav { padding-inline: 10px; }
+}
+@media (max-width: 985px) {
+  header .updated { display: none; }
+}
+@media (max-width: 610px) {
+  #agentOpen { padding: 9px; gap: 5px; margin-left: 0; font-size: 12px; }
+  header nav .nav { padding-inline: 10px; }
+  #agentDialog { --agent-edge: 16px; }
+  .agent-heading { padding-top: 14px; }
+  .agent-heading::before { top: 18px; }
+  .agent-body { padding-bottom: 14px; }
+  #agentIntro { margin-bottom: 14px; }
+  .agent-filters { grid-template-columns: 1.25fr 1fr; }
+  .agent-filters label:first-child { grid-column: 1/-1; }
+  .agent-schedule { grid-template-columns: 1.25fr 1fr; }
+  .agent-modes span { font-size: 12px; }
+  #agentPrompt { height: 145px; }
+  .agent-actions { padding-block: 12px; flex-wrap: wrap; gap: 8px; }
+  #agentStatus:not(:empty) { order: -1; flex-basis: 100%; text-align: left; }
+  #agentStatus:empty { display: none; }
+}
+@media (max-width: 420px) {
+  header .actions { gap: 8px; }
+  header nav .nav { padding-inline: 7px; }
+  #agentOpen svg { display: none; }
+  .agent-filters, .agent-schedule { gap: 8px; }
+  .agent-schedule:has(#agentTimeWrap[hidden]) { grid-template-columns: 1fr; }
+}
+@media (max-width: 389px) {
+  header .refresh { width: 37px; height: 37px; padding: 0; font-size: 16px; }
+  header .refresh b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

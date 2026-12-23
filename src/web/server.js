@@ -8,6 +8,9 @@ import { config } from "../config/index.js";
 import { visitorContext } from "./visitorContext.js";
 import { logger } from "../utils/logger.js";
 import { concernService } from "../services/concernService.js";
+import { loadPapers, loadState } from "../store/repository.js";
+import { sanitizeDashboard } from "../services/publicDashboard.js";
+import { createAgentHandler } from "./agentApi.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,6 +19,16 @@ export function createServer({ concerns = concernService, scoring = visitorScori
   refresh = refreshAll, publicOrigin = config.app.publicOrigin } = {}) {
   const app = express();
   app.disable("x-powered-by");
+  // Public metadata has no visitor identity. Keep these routes independent
+  // from cookies, rankings, analysis jobs, and any action that refreshes data.
+  async function publicData(resource) {
+    if (dashboard !== getDashboardData) return sanitizeDashboard(await dashboard());
+    const [state, papers] = await Promise.all([loadState(), resource === 'status' ? [] : loadPapers()]);
+    return sanitizeDashboard({ state, papers, config: { timezone: config.app.timezone } });
+  }
+  for (const resource of ['papers', 'fields', 'status']) {
+    app.all('/api/v1/' + resource, createAgentHandler(resource, publicData));
+  }
   app.use(visitorContext(publicOrigin));
   app.use(express.json({ limit: "32kb" }));
   app.use("/api", (_request, response, next) => {

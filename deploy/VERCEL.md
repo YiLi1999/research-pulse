@@ -11,7 +11,7 @@ Vercel Hobby 面向个人、非商业项目，包含免费额度但不是无限�
 3. 点击 Deploy。构建完成后，打开项目的 Production 地址，例如 `https://你的项目.vercel.app`。分享这个正式地址给朋友；如有 Vercel 登录拦截，在项目的 Deployment Protection 中确认正式站点允许朋友访问，预览部署可以继续保留保护。
 4. 查看首页论文及趋势页，确认不填 API 时可看数量统计；填写自己的 API 配置后才分析。首次部署使用包内公开快照，每日自动更新需要继续完成下一节。
 
-网页是静态文件，只有 `/api/chat` 使用 Vercel Function，每次只等待一次模型请求。整个多步分析由朋友的浏览器组织，逐篇结果和报告缓存在他们自己的浏览器 IndexedDB。API 地址、API Key 和模型名称另存于当前浏览器的本站 localStorage，刷新或重新打开会自动填入；点击“清除 API Key”会删除保存的密钥，并保留地址和模型。密钥不存入 IndexedDB 分析结果、部署环境、论文文件或服务器日志。关闭页面后分析停止，重新打开可使用恢复的配置手动检查已有缓存；恢复配置本身不调用模型。清除浏览器网站数据会删除配置和分析缓存。
+网页由静态文件和 Vercel Functions 组成。`/api/v1/papers`、`/api/v1/status` 和 `/api/v1/fields` 提供公开只读数据。`/api/chat` 每次只等待一次模型请求。整个多步分析由朋友的浏览器组织，逐篇结果和报告缓存在他们自己的浏览器 IndexedDB。API 地址、API Key 和模型名称另存于当前浏览器的本站 localStorage，刷新或重新打开会自动填入；点击“清除 API Key”会删除保存的密钥，并保留地址和模型。密钥不存入 IndexedDB 分析结果、部署环境、论文文件或服务器日志。关闭页面后分析停止，重新打开可使用恢复的配置手动检查已有缓存；恢复配置本身不调用模型。清除浏览器网站数据会删除配置和分析缓存。
 
 ## 开启每日更新
 
@@ -51,4 +51,4 @@ npm run build:vercel
 
 本项目开启 Fluid Compute，单次 Function 上限配置为 300 秒；其中一次模型请求最多等待 180 秒，不在 Function 里保存任务或创建后台循环。相关配置见 [Vercel 时长限制](https://vercel.com/docs/functions/configuring-functions/duration) 和 [项目配置](https://vercel.com/docs/project-configuration/vercel-json)。网络或模型响应过慢时可以重试已完成缓存之后的部分。
 
-当前交付的是可部署代码和公开数据快照，还没有连接你的 GitHub/Vercel 账号或实际发布。首次上线后需检查实际域名、Function 网络连通性、每日更新和账户用量。Docker 独立服务器方案仍保留在 [另一份部署说明](README.md) 中，作为以后需要常驻后台时的备选。
+部署后，可通过 `/?view=agent` 生成一次性或每日读取的提示词。核对 `/api/v1/status` 的更新时间与网页一致，并验证 `/api/v1/papers?days=7&limit=1` 返回 JSON。首次上线后需检查实际域名、Function 网络连通性、每日更新和账户用量。Docker 独立服务器方案仍保留在 [另一份部署说明](README.md) 中，作为以后需要常驻后台时的备选。

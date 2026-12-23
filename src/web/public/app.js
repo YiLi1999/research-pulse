@@ -4,20 +4,43 @@ import { paperCard, escapeHtml } from './paperCards.js';
 import { journalIdentity } from './journalIdentity.js';
 import { mountConcernAnalysis } from './concernAnalysis.js';
 import { selectPapers } from './paperSelection.js';
+import { fillDayOptions, mountAgentAccess } from './agentAccess.js';
 let keywordEditor;
 let concernAnalysis;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const state={papers:[],filtered:[],loading:true,dataVersion:0,days:7,timezone:'Asia/Shanghai',journal:'',sort:'rank',lang:localStorage.getItem('rp-lang')||'zh'};
-const copy={zh:{brandSub:'最新科研动态 · LIVE',navPapers:'最新论文',navAnalysis:'趋势分析',refresh:'刷新数据',heroTitle:'各大期刊 · 最近<span>7天论文</span>',journalLabel:'选择期刊',window:'时间窗口',clear:'清空筛选（保留权重）',paperHeading:'最近 7 天期刊论文',paperSub:'包含 accepted 与 published；点击标题查看原文',search:'搜索标题、作者或摘要',brief:'汇集 arXiv、APS 与 Nature 最新论文。点击刷新即可重新抓取、去重并更新数据。',empty:'没有匹配论文',loading:'正在加载论文与排名…'},en:{brandSub:"WHAT'S EVERYONE WORKING ON? · LIVE",navPapers:'Latest papers',navAnalysis:'Trend analysis',refresh:'Refresh data',heroTitle:'Major journals · <span>Last 7 days</span>',journalLabel:'Select journal',window:'Time window',clear:'Clear filters (keep weights)',paperHeading:'Journal papers from the last 7 days',paperSub:'Includes accepted and published papers; click a title to read',search:'Search titles, authors or abstracts',brief:'Latest papers from arXiv, APS and Nature. Refresh to crawl, deduplicate and update the dataset.',empty:'No matching papers',loading:'Loading papers and ranking…'}};
+const copy={zh:{brandSub:'最新科研动态 · LIVE',navPapers:'最新论文',navAnalysis:'趋势分析',refresh:'刷新数据',journalLabel:'选择期刊',window:'时间窗口',clear:'清空筛选（保留权重）',paperSub:'包含 accepted 与 published；点击标题查看原文',search:'搜索标题、作者或摘要',brief:'汇集 arXiv、APS 与 Nature 最新论文。点击刷新即可重新抓取、去重并更新数据。',empty:'没有匹配论文',loading:'正在加载论文与排名…'},en:{brandSub:"WHAT'S EVERYONE WORKING ON? · LIVE",navPapers:'Latest papers',navAnalysis:'Trend analysis',refresh:'Refresh data',journalLabel:'Select journal',window:'Time window',clear:'Clear filters (keep weights)',paperSub:'Includes accepted and published papers; click a title to read',search:'Search titles, authors or abstracts',brief:'Latest papers from arXiv, APS and Nature. Refresh to crawl, deduplicate and update the dataset.',empty:'No matching papers',loading:'Loading papers and ranking…'}};
 if (usesBrowserRuntime()) {
-  copy.zh.brief = '汇集 arXiv、APS 与 Nature 最新论文。论文每天统一更新；刷新会重新读取最新数据。';
-  copy.en.brief = 'Latest papers from arXiv, APS and Nature, updated daily. Refresh reloads the latest shared dataset.';
+  copy.zh.brief = '汇集 arXiv、APS 与 Nature 最新论文。本站按 arXiv 发布日更新，刷新可读取最新数据。';
+  copy.en.brief = 'Latest papers from arXiv, APS and Nature, updated on arXiv release days. Refresh reloads the latest shared dataset.';
 }
-function setLanguage(lang){state.lang=lang;localStorage.setItem('rp-lang',lang);document.documentElement.lang=lang==='zh'?'zh-CN':'en';$$('[data-i18n]').forEach(el=>el.textContent=copy[lang][el.dataset.i18n]);$$('[data-i18n-html]').forEach(el=>el.innerHTML=copy[lang][el.dataset.i18nHtml]);$$('[data-i18n-placeholder]').forEach(el=>el.placeholder=copy[lang][el.dataset.i18nPlaceholder]);$$('.lang-btn').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang));$('#brief').textContent=copy[lang].brief;keywordEditor?.setLanguage(lang);concernAnalysis?.setLanguage(lang);renderPapers()}
+const agentAccess = mountAgentAccess();
+function renderPeriod() {
+  const { lang, days } = state;
+  const period = days === 1 ? 'TODAY' : days + ' DAYS';
+  $('#orbPeriod').textContent = $('#listPeriod').textContent = period;
+  $('#heroPeriod').textContent = days === 1 ? period : 'LAST ' + period;
+  const title = $('.hero h1'), heading = $('.section-head h2');
+  title.textContent = lang === 'zh' ? '各大期刊 · ' : 'Major journals · ';
+  const highlight = document.createElement('span');
+  if (lang === 'zh') {
+    highlight.textContent = days === 1 ? '今日论文' : `最近 ${days} 天论文`;
+    heading.textContent = days === 1 ? '今日期刊论文' : `最近 ${days} 天期刊论文`;
+  } else {
+    highlight.textContent = days === 1 ? 'Today' : `Last ${days} days`;
+    heading.textContent = days === 1 ? 'Today’s journal papers' : `Journal papers from the last ${days} days`;
+  }
+  title.append(highlight);
+}
+function setLanguage(lang){
+  agentAccess.setLanguage(lang);
+  fillDayOptions($('#days'), lang, state.days);
+  state.lang=lang;localStorage.setItem('rp-lang',lang);document.documentElement.lang=lang==='zh'?'zh-CN':'en';$$('[data-i18n]').forEach(el=>el.textContent=copy[lang][el.dataset.i18n]);$$('[data-i18n-placeholder]').forEach(el=>el.placeholder=copy[lang][el.dataset.i18nPlaceholder]);$$('.lang-btn').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang));$('#brief').textContent=copy[lang].brief;keywordEditor?.setLanguage(lang);concernAnalysis?.setLanguage(lang);renderPeriod();renderPapers()}
 function text(p){return `${p.title||''} ${p.abstract||''} ${(p.authors||[]).join(' ')}`.toLowerCase()}
 function date(p){return new Date(p.date||p.submittedAt||0)}
 function apply(){const selected=selectPapers(state.papers,{days:state.days,timezone:state.timezone});state.filtered=selected.papers.filter(p=>!state.journal||(p.journal_display||p.journal||p.source)===state.journal);render()}
 function render() {
+  renderPeriod();
   $('#paperCount').textContent = state.filtered.length;
   $('#brief').textContent = copy[state.lang].brief;
   renderPapers();
@@ -41,3 +64,4 @@ $$('.nav').forEach(b=>b.onclick=()=>{$$('.nav,.view').forEach(x=>x.classList.rem
 concernAnalysis = mountConcernAnalysis({ lang: state.lang });
 const requestedView = new URLSearchParams(location.search).get('view');
 if (requestedView === 'overview') $(`.nav[data-view="${requestedView}"]`).click();
+if (requestedView === 'agent') agentAccess.open();

@@ -1,12 +1,12 @@
 import path from 'node:path';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
-import { sanitizeDashboard } from './export-public-data.js';
+import { weeklySnapshot } from './export-public-data.js';
 
 const root = process.cwd();
 const output = path.resolve(root, 'dist');
 if (path.dirname(output) !== path.resolve(root) || path.basename(output) !== 'dist') throw new Error('Invalid build output directory.');
-const snapshot = sanitizeDashboard(JSON.parse(await readFile(path.join(root, 'public-data/dashboard.json'), 'utf8')));
+const snapshot = weeklySnapshot(JSON.parse(await readFile(path.join(root, 'public-data/dashboard.json'), 'utf8')));
 await rm(output, { recursive: true, force: true });
 await mkdir(path.join(output, 'data'), { recursive: true });
 await cp(path.join(root, 'src/web/public'), output, { recursive: true });

@@ -107,10 +107,12 @@ test('Vercel browser: latest papers and trends share the site calendar window af
     await waitForPaperCounts(page, 4);
     assert.equal(await page.locator('#paperList h3').first().innerText(), 'Quantum window-start');
 
-    await page.locator('#days').selectOption('30');
-    assert.equal(await page.locator('#paperCount').innerText(), '6');
-    await page.locator('#days').selectOption('9999');
-    assert.equal(await page.locator('#paperCount').innerText(), '11', 'All keeps the complete deduplicated archive');
+    const windows = await page.locator('#days option').evaluateAll(options => options.map(o => Number(o.value)).sort());
+    assert.deepEqual(windows, [1, 2, 3, 4, 5, 6, 7]);
+    await page.locator('#days').selectOption('1');
+    assert.equal(await page.locator('#paperCount').innerText(), '1');
+    await page.locator('#days').selectOption('3');
+    assert.equal(await page.locator('#paperCount').innerText(), '2');
     await page.locator('#clear').click();
     await waitForPaperCounts(page, 4);
     assert.deepEqual(errors, []);
@@ -266,7 +268,7 @@ test('Vercel browser: own API, IndexedDB cache, scope reuse and isolated visitor
   assert.equal(requests.length, 0);
   assert.equal(await page.locator('#analyzeConcerns').isDisabled(), true);
   assert.ok((await page.locator('#trendApiPrivacy').innerText()).includes('保存在本浏览器'));
-  assert.ok((await page.locator('#brief').innerText()).includes('每天统一更新'));
+  assert.ok((await page.locator('#brief').innerText()).includes('按 arXiv 发布日更新'));
   await page.locator('.field-card[data-field="quantum"]').click();
   await page.waitForFunction(() => document.querySelector('#concernScope').textContent.includes('当前匹配 2 篇'));
   assert.equal(requests.length, 0);

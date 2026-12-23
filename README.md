@@ -8,9 +8,23 @@
 
 当前优先方案是 **Vercel + GitHub 每日共享论文快照 + 各访客浏览器缓存**：你的电脑关机后仍能访问，不需要数据库，也不需要在部署环境中填写模型 API Key。参照 [Vercel 简明上线步骤](deploy/VERCEL.md) 导入你自己的 GitHub 仓库即可。
 
-Vercel 版本每天由 GitHub Actions 抓取一次公开论文，所有访客共享这份数据；每个人的关键词排名和分析缓存在自己的浏览器。趋势分析由浏览器分步发起，每次 Vercel Function 只代为请求一次访客填写的模型 API。分析期间需保持页面打开，刷新/关闭后可复用已保存的逐篇结果。
+Vercel 版本按 arXiv 常规发布日由 GitHub Actions 抓取公开论文，所有访客共享这份数据；每个人的关键词排名和分析缓存在自己的浏览器。趋势分析由浏览器分步发起，每次 Vercel Function 只代为请求一次访客填写的模型 API。分析期间需保持页面打开，刷新/关闭后可复用已保存的逐篇结果。
 
 独立服务器的 Docker/Caddy 方案仍保留，见 [独立服务器上线说明](deploy/README.md)。以下本机启动与后台服务说明适用于 Node.js / Docker 运行方式。
+
+## Agent 接入
+
+在网页顶部打开 **Agent接入**（直达路径 `/?view=agent`），选择研究领域、细分方向与近 1–7 天，复制提示词给能联网解析 JSON 的 Agent。选择「每日自动」可指定北京时间，默认 17:00。请让 Agent 确认已建立定时任务和下次执行时间。定时、已读记录和简报均由对方的 Agent 管理。网站不保存订阅，无需在趋势页填写模型密钥。
+
+Vercel 和 Node/Docker 共用以下只读接口，允许跨域 GET，不写访客 Cookie。参数、示例、错误处理和分页流程见 [llms.txt](src/web/public/llms.txt)。
+
+| 路径 | 用途 |
+| --- | --- |
+| `GET /api/v1/status` | 检查 lastRefreshAt 和数据完整性警告。相同查询上次成功后若未更新，可跳过下载 |
+| `GET /api/v1/fields` | 查看大领域及子领域 ID |
+| `GET /api/v1/papers?field=quantum&subfield=error-correction&days=7&limit=50` | 读取量子纠错方向的论文标题、原始摘要、日期和链接。也支持期刊、arXiv 分类和关键词筛选 |
+
+公开快照在导出和构建时保留站点时区的今天及前六天。查询时再次按当前时间筛选、去重。定时任务建议用 7 天窗口，按 DOI 或去版本号的论文 ID 记录已读，避免遗漏晚到的条目。数据采集按 arXiv 常规发布日进行，可能延迟或不完整。历史 Git 提交仍保留旧版快照。
 
 ## 本机启动
 
@@ -97,7 +111,7 @@ Vercel 版本由 GitHub Actions 每日更新共享论文，网页刷新只读取
 
 每次抓取前自动执行 **30 天本地数据保留策略**，远程抓取失败也会清理。论文按论文日期清理，缺失日期时使用抓取时间或文件修改时间；本机分析缓存按论文或缓存时间清理。过期原始快照及 `archive/cleanup-*.zip` / `.json` 也会删除。个人排名设置、环境配置、源码和研究资料不参与论文数据清理。Vercel 版本的私人分析结果保存在浏览器，清除该网站的浏览器数据即可删除；它们不写入共享论文快照。
 
-网页默认显示最近 7 天；30 天是数据保留上限，不保证保存完整的 30 天历史论文库。普通浏览器刷新不触发清理。Docker 部署将整个 `data/` 持久化到数据卷。
+网页和 Agent 接口仅提供最近 1–7 天。30 天上限适用于本地缓存，不保证保存完整的 30 天历史论文库。普通浏览器刷新不触发清理。Docker 部署将整个 `data/` 持久化到数据卷。
 
 | 路径 | 用途 |
 | --- | --- |
@@ -129,6 +143,6 @@ node --test @sourceTestFiles
 
 `scripts/windows-service.test.js` 是 Windows 服务集成测试，会在隔离目录创建临时任务，日常前端修改无需运行。`npm run refresh:aps:accepted` 和 `npm run fetch:nature` 是独立抓取命令；轻量 Docker 镜像未安装浏览器，不能执行需要浏览器的兜底路径。
 
-本机 / Docker 主要接口：`GET /api/health`、`GET /api/papers`、`GET /api/analysis`、`GET/PUT /api/scoring`、`POST /api/refresh`、`GET /api/trends/fields`、`GET/POST /api/trends/options`、`POST /api/trends/analyze`、`GET /api/trends/jobs/:id`。分析 POST 的 `api` 字段为 `{ baseUrl, apiKey, model }`，任务状态仅向所属访客返回。Vercel 版本在浏览器内实现这些状态操作，仅 `POST /api/chat` 调用服务器；此接口始终要求访客自带 API 配置。
+本机 / Docker 主要接口：`GET /api/health`、`GET /api/papers`、`GET /api/analysis`、`GET/PUT /api/scoring`、`POST /api/refresh`、`GET /api/trends/fields`、`GET/POST /api/trends/options`、`POST /api/trends/analyze`、`GET /api/trends/jobs/:id`。分析 POST 的 `api` 字段为 `{ baseUrl, apiKey, model }`，任务状态仅向所属访客返回。Vercel 版本在浏览器内实现这些状态操作，只读 `/api/v1/*` 和模型代理 `POST /api/chat` 使用 Vercel Functions，只有模型代理要求访客自带 API 配置。
 
 部署相关本地检查：`npm run build:vercel` 构建可公开静态文件；`node --test scripts/chat-api.test.js` 验证请求限制、密钥隔离与快照脱敏。

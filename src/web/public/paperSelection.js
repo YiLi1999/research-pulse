@@ -83,7 +83,7 @@ function stableIdentity(paper) {
     'categories', 'arxivCollections', 'primaryCategory'].map(key => paper[key] ?? null));
 }
 
-export function selectPapers(papers, { now = new Date(), timezone = 'Asia/Shanghai', days = 7 } = {}) {
+export function selectPapers(papers, { now = new Date(), timezone = 'Asia/Shanghai', days = 7, deduplicate = true } = {}) {
   if (!Array.isArray(papers)) throw new TypeError('papers must be an array.');
   if (!(now instanceof Date) || !Number.isFinite(now.valueOf())) throw new RangeError('now must be a valid Date.');
   if (!Number.isInteger(days) || days < 1) throw new RangeError('days must be a positive integer.');
@@ -106,6 +106,9 @@ export function selectPapers(papers, { now = new Date(), timezone = 'Asia/Shangh
     if (!Number.isFinite(timestamp)) missingDateCount++;
     return days === 9999 || (Number.isFinite(timestamp) && timestamp >= start && timestamp <= end);
   });
+  // Keep individual source records when seeding the next crawl. Deduplicate
+  // only after applying the reader's (possibly shorter) calendar window.
+  if (!deduplicate) return { papers: recent.map(row => row.paper), window, duplicateCount: 0, missingDateCount };
   const candidates = recent.map(row => ({ ...row, identity: stableIdentity(row.paper) })).sort((a, b) =>
     (b.paper.abstract?.length || 0) - (a.paper.abstract?.length || 0) ||
     (a.identity < b.identity ? -1 : a.identity > b.identity ? 1 : 0));
